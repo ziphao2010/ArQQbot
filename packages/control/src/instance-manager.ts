@@ -147,10 +147,15 @@ export class InstanceManager {
     if (input.env !== undefined) patch.env = input.env
     if (input.intents !== undefined) patch.intents = input.intents
     if (input.appSecret !== undefined) patch.secretRef = this.options.secretCodec.encrypt(input.appSecret)
+    let companionToPush: CompanionConfig | undefined
     if (input.companion !== undefined) {
       const current = await this.store.get(id)
       if (!current) throw new Error(`实例不存在：${id}`)
-      patch.companion = this.encryptCompanion(this.mergeCompanion(current.companion, input.companion))
+      const merged = this.mergeCompanion(current.companion, input.companion)
+      patch.companion = this.encryptCompanion(merged)
+      companionToPush = merged
+      // 运行中的 worker 没有 companion 实例时无法热启用，提示需重启
+      if (merged.enabled && !current.companion?.enabled) this.requiresRestart.add(id)
     }
 
     const record = await this.store.update(id, patch)
@@ -161,6 +166,16 @@ export class InstanceManager {
       input.intents !== undefined
     ) {
       this.requiresRestart.add(id)
+    }
+    if (companionToPush?.enabled) {
+      const supervisor = this.supervisors.get(id)
+      if (supervisor) {
+        try {
+          await supervisor.applyCompanionConfig(companionToPush)
+        } catch {
+          // 热更新失败不阻断配置落盘，实例重启后生效
+        }
+      }
     }
     return this.summary(record)
   }

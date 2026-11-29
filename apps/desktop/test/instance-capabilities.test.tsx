@@ -30,6 +30,7 @@ const snapshot: QQCapabilitySnapshot = {
 function makeApi(updateIntents = vi.fn(async () => undefined)): DesktopApi {
   return {
     instances: {
+      list: vi.fn(async () => []),
       status: vi.fn(async () => ({
         id: 'inst-1',
         state: 'running' as const,

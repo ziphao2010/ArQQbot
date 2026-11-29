@@ -220,6 +220,10 @@ instance
   .option('--env <env>')
   .option('--intents <list>')
   .option('--secret-stdin', '从标准输入读取新 AppSecret', false)
+  .option('--chat-model <model>', '聊天模型，例如 deepseek-chat')
+  .option('--chat-base-url <url>', 'OpenAI 兼容接口地址')
+  .option('--chat-prompt-file <path>', '人格提示词文件（UTF-8）')
+  .option('--chat-enabled <bool>', '启用/停用聊天核心（true 或 false）')
   .action(async (id, options, command: Command) => {
     const { client, json } = await clientFor(command)
     const patch: Record<string, unknown> = {}
@@ -228,6 +232,27 @@ instance
     if (options.env) patch.env = options.env
     if (options.intents) patch.intents = splitList(options.intents)
     if (options.secretStdin) patch.appSecret = await readStdin()
+    if (
+      options.chatModel !== undefined ||
+      options.chatBaseUrl !== undefined ||
+      options.chatPromptFile !== undefined ||
+      options.chatEnabled !== undefined
+    ) {
+      const companion: Record<string, unknown> = {}
+      if (options.chatModel !== undefined) companion.model = options.chatModel
+      if (options.chatBaseUrl !== undefined) companion.baseUrl = options.chatBaseUrl
+      if (options.chatEnabled !== undefined) {
+        const value = String(options.chatEnabled).trim().toLowerCase()
+        if (!['true', 'false', '1', '0'].includes(value)) {
+          throw new Error('--chat-enabled 只接受 true 或 false')
+        }
+        companion.enabled = value === 'true' || value === '1'
+      }
+      if (options.chatPromptFile !== undefined) {
+        companion.systemPrompt = await readFile(path.resolve(options.chatPromptFile), 'utf8')
+      }
+      patch.companion = companion
+    }
     const updated = await client.patch<unknown>(`/api/instances/${encodeURIComponent(id)}`, patch)
     if (json) printJson(true, updated)
     else console.log(`已更新实例：${id}`)
