@@ -27,6 +27,16 @@ ArQQbot 是一个面向 **QQ 官方机器人 API v2** 的桌面端多实例运�
 - **面板与机器人**：消息面板管理、机器人信息、频道列表、网关地址、链接生成。
 - **Cordis 插件**：插件按 Cordis 契约挂载，配置由 JSON Schema 驱动的表单渲染；插件可在运行时启用、禁用与热更新配置。
 - **能力可用性**：按实例环境与 intents 计算能力状态，未覆盖的端点返回明确错误，而不是静默失败。
+- **AI 聊天核心**：每个实例内置单聊人格（大肥鱼），支持分条节奏、图片、离开预约、AI 自管记忆与主动智能；人格/模型/Key 在实例「聊天」页签配置。
+
+## AI 聊天核心（大肥鱼）
+
+每个实例内置 C2C 单聊 AI 人格，无需安装插件即可对话：
+
+- 人格 prompt、OpenAI 兼容接口/模型/Key 均在实例「聊天」页签配置（Key 加密存储，界面掩码）
+- 支持分条节奏（`nextcard`）、图片（`img`）、离开预约（`timemessage`）、AI 自管记忆（`memory`/`frmemory`）与主动智能（`SPORT`，受 QQ 主动消息配额约束）
+- 插件通过 `ctx.companion` 扩展：`chat()`、`sendActive()`、`memory`、`hooks(beforeReply / afterReply / onBubble)`
+- 数据按 QQ 用户隔离（openid），存于实例数据目录；被动回复受 adapter 配额闸门保护
 
 ## 架构简述
 
@@ -34,12 +44,18 @@ ArQQbot 是一个面向 **QQ 官方机器人 API v2** 的桌面端多实例运�
 apps/desktop (Electron)
 ├── main        实例管理、密钥加解密、Worker 监督、IPC
 ├── preload     受控的渲染进程桥接
-└── renderer    实例列表 / 详情 / 创建 / 日志 / 插件配置
+└── renderer    实例列表 / 详情 / 创建 / 日志 / 插件配置 / 聊天配置
 
 packages/runtime
-├── bootstrap   启动实例、装配 Cordis 上下文与服务
+├── bootstrap   启动实例、装配 Cordis 上下文与服务（ctx.qq / ctx.storage / ctx.companion）
 ├── plugin-host 插件发现、挂载、启用/禁用、配置热更新
 └── worker      独立进程内的实例运行时
+
+packages/companion
+├── protocol     控制符解析与气泡计划（nextcard/img/quote/memory/…）
+├── conversation 会话上下文、按用户隔离的存储与记忆
+├── outbox       节奏发送队列（被动配额闸门）
+└── scheduler    离开预约与主动智能调度
 
 packages/adapter-qq
 ├── core        token、HTTP 客户端、端点目录、能力注册表、错误映射
@@ -50,7 +66,7 @@ packages/shared  跨进程类型、manifest 校验、配置 Schema、IPC 契约
 ```
 
 调用链：`ctx.qq.<module>.<method>` → 能力检查 → HTTP 客户端 → QQ OpenAPI。
-事件链：QQ 网关 → 事件路由 → 归一化 → `qq/*` 事件 → 插件。
+事件链：QQ 网关 → 事件路由 → 归一化 → `qq/*` 事件 → companion 核心 / 插件。
 
 ## 快速开始
 
