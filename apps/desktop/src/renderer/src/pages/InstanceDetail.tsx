@@ -1,7 +1,5 @@
 import { useEffect, useState } from 'react'
 import type {
-  CompanionConfig,
-  CompanionRecord,
   InstanceStatus,
   LogEntry,
   LogLevel,
@@ -10,14 +8,12 @@ import type {
   QQCapabilitySnapshot,
   QQIntentName
 } from '@arqqbot/shared'
-import { ChatSettings } from '../components/ChatSettings'
 import { SchemaForm } from '../components/SchemaForm'
 
 const TABS = [
   { id: 'overview', label: '概览' },
   { id: 'plugins', label: '插件' },
   { id: 'capabilities', label: '能力' },
-  { id: 'chat', label: '聊天' },
   { id: 'logs', label: '日志' }
 ] as const
 
@@ -56,7 +52,6 @@ export function InstanceDetail({ instanceId, onBack, onOpenMarket }: InstanceDet
   const [capabilities, setCapabilities] = useState<QQCapabilitySnapshot>()
   const [intentDraft, setIntentDraft] = useState<QQIntentName[]>()
   const [intentMessage, setIntentMessage] = useState<string>()
-  const [chatConfig, setChatConfig] = useState<Partial<CompanionConfig>>()
   const [logs, setLogs] = useState<LogEntry[]>([])
   const [level, setLevel] = useState<'all' | LogLevel>('all')
   const [search, setSearch] = useState('')
@@ -65,19 +60,15 @@ export function InstanceDetail({ instanceId, onBack, onOpenMarket }: InstanceDet
 
   async function refresh(): Promise<void> {
     try {
-      const [nextStatus, nextPlugins, nextCapabilities, nextInstances] = await Promise.all([
+      const [nextStatus, nextPlugins, nextCapabilities] = await Promise.all([
         window.arqqbot.instances.status(instanceId),
         window.arqqbot.plugins.list(instanceId),
-        window.arqqbot.qq.capabilities(instanceId),
-        window.arqqbot.instances.list()
+        window.arqqbot.qq.capabilities(instanceId)
       ])
       setStatus(nextStatus)
       setPlugins(nextPlugins)
       setCapabilities(nextCapabilities)
       setIntentDraft((previous) => previous ?? nextCapabilities.intents)
-      const companion = nextInstances.find((item) => item.id === instanceId)?.companion
-      // 轮询不覆盖用户正在编辑的草稿，仅在首次加载时填充
-      setChatConfig((previous) => previous ?? toCompanionDraft(companion))
       setError(undefined)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause))
@@ -88,7 +79,6 @@ export function InstanceDetail({ instanceId, onBack, onOpenMarket }: InstanceDet
     setCapabilities(undefined)
     setIntentDraft(undefined)
     setIntentMessage(undefined)
-    setChatConfig(undefined)
     void refresh()
     const timer = setInterval(() => void refresh(), 3000)
     return () => clearInterval(timer)
@@ -414,23 +404,6 @@ export function InstanceDetail({ instanceId, onBack, onOpenMarket }: InstanceDet
         </div>
       )}
 
-      {tab === 'chat' &&
-        (chatConfig ? (
-          <ChatSettings
-            value={chatConfig}
-            onSave={async (patch) => {
-              const updated = await window.arqqbot.instances.update(instanceId, {
-                companion: patch
-              })
-              setChatConfig(toCompanionDraft(updated.companion))
-            }}
-          />
-        ) : (
-          <div className="rounded-3xl bg-white/70 p-8 text-sm text-neutral-500 shadow-sm ring-1 ring-black/5">
-            正在加载聊天配置…
-          </div>
-        ))}
-
       {tab === 'logs' && (
         <div className="space-y-3">
           <div className="flex items-center gap-3">
@@ -489,12 +462,6 @@ export function InstanceDetail({ instanceId, onBack, onOpenMarket }: InstanceDet
       )}
     </section>
   )
-}
-
-function toCompanionDraft(record?: CompanionRecord): Partial<CompanionConfig> {
-  if (!record) return {}
-  const { apiKey, ...rest } = record
-  return { ...rest, apiKey: typeof apiKey === 'string' ? apiKey : '' }
 }
 
 function StatCard({ label, value }: { label: string; value: string }) {

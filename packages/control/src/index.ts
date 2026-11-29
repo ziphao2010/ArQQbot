@@ -12,7 +12,6 @@ export {
   mergeSecretInput,
   maskSecrets,
   redact,
-  COMPANION_SECRET_SCHEMA,
   SECRET_MASK,
   type SafeStorageLike,
   type SecretCodec

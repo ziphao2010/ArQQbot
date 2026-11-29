@@ -2,7 +2,6 @@ import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
-import { DEFAULT_COMPANION } from '@arqqbot/shared'
 import type { PluginCatalogItem, WorkerEvent, WorkerStartConfig } from '@arqqbot/shared'
 import type { QQService } from '@arqqbot/shared'
 import { bootstrapInstance } from '../src/bootstrap'
@@ -169,86 +168,5 @@ describe('bootstrapInstance', () => {
       })
     ).rejects.toThrow('鉴权失败')
     expect(connect).toHaveBeenCalledTimes(1)
-  })
-
-  it('companion 配置存在时注册 ctx.companion 并订阅 qq/message', async () => {
-    const dataDir = await mkdtemp(path.join(tmpdir(), 'arqqbot-worker-companion-'))
-    const config: WorkerStartConfig = {
-      instanceId: 'inst-3',
-      appId: 'app',
-      appSecret: 'secret',
-      env: 'sandbox',
-      dataDir,
-      catalog: [],
-      plugins: [],
-      companion: {
-        ...DEFAULT_COMPANION,
-        apiKey: 'test-key',
-        systemPrompt: '你是测试人格',
-        replyDelayMs: 0,
-        maxBubbles: 1
-      }
-    }
-
-    const send = vi.fn(async () => ({ messageId: 'out-1' }))
-    const service = {
-      message: {
-        send,
-        sendActive: vi.fn(async () => ({ messageId: 'a-1' })),
-        passiveQuotaLeft: vi.fn(() => 3)
-      },
-      media: { upload: vi.fn(async () => ({ fileInfo: '' })) },
-      getStats: () => ({ connected: true, received: 0, sent: 0 })
-    } as unknown as QQService
-    const adapter: AdapterHandle & { service: QQService } = {
-      service,
-      connect: vi.fn(async () => undefined),
-      disconnect: vi.fn(async () => undefined)
-    }
-
-    const fetchMock = vi.fn(
-      async () =>
-        new Response(JSON.stringify({ choices: [{ message: { content: '收到啦' } }] }), {
-          status: 200,
-          headers: { 'content-type': 'application/json' }
-        })
-    )
-    vi.stubGlobal('fetch', fetchMock)
-
-    const result = await bootstrapInstance(
-      config,
-      { post: () => undefined },
-      { createAdapter: async () => adapter }
-    )
-
-    try {
-      expect(result.companion).toBeDefined()
-      expect(result.ctx.companion).toBeDefined()
-      expect(result.ctx.companion.config.model).toBe(DEFAULT_COMPANION.model)
-
-      result.ctx.emit('qq/message', {
-        id: 'm1',
-        scene: 'c2c',
-        userId: 'u1',
-        content: '在吗',
-        mentions: [],
-        attachments: [],
-        timestamp: new Date().toISOString(),
-        raw: {}
-      })
-
-      await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1))
-      expect(send).toHaveBeenCalledWith({
-        target: { scene: 'c2c', userId: 'u1' },
-        content: { type: 'text', text: '收到啦' },
-        replyTo: 'm1'
-      })
-      expect(fetchMock).toHaveBeenCalledTimes(1)
-    } finally {
-      await result.stop()
-      vi.unstubAllGlobals()
-    }
-
-    expect(result.getStatus().state).toBe('stopped')
   })
 })

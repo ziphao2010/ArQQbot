@@ -6,6 +6,6 @@ export default defineConfig({
   platform: 'node',
   outDir: 'dist',
   bundle: true,
-  noExternal: ['@arqqbot/adapter-qq', '@arqqbot/companion', '@arqqbot/shared', 'cordis', 'ws'],
+  noExternal: ['@arqqbot/adapter-qq', '@arqqbot/shared', 'cordis', 'ws'],
   external: ['electron', 'bufferutil', 'utf-8-validate']
 })

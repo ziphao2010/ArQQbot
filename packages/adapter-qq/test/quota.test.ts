@@ -29,21 +29,3 @@ describe('PassiveReplyQuota', () => {
     expect(quota.nextSeq('msg-2')).toBe(1)
   })
 })
-
-describe('PassiveReplyQuota.remaining', () => {
-  it('初始返回上限', () => {
-    const quota = new PassiveReplyQuota(() => 0)
-    expect(quota.remaining('c2c', 'm1')).toBe(4)
-    expect(quota.remaining('group', 'm1')).toBe(5)
-  })
-
-  it('consume 后递减，窗口过期后恢复', () => {
-    let now = 0
-    const quota = new PassiveReplyQuota(() => now)
-    quota.consume('c2c', 'm1')
-    quota.consume('c2c', 'm1')
-    expect(quota.remaining('c2c', 'm1')).toBe(2)
-    now = 3600_000
-    expect(quota.remaining('c2c', 'm1')).toBe(4)
-  })
-})

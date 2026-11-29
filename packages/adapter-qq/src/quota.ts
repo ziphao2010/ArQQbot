@@ -29,14 +29,6 @@ export class PassiveReplyQuota {
     return true
   }
 
-  remaining(scene: 'group' | 'c2c', msgId: string): number {
-    const limit = LIMITS[scene]
-    const now = this.now()
-    const existing = this.buckets.get(msgId)
-    if (!existing || now - existing.startedAt >= limit.windowMs) return limit.max
-    return Math.max(0, limit.max - existing.count)
-  }
-
   nextSeq(msgId: string): number {
     const next = (this.seqs.get(msgId) ?? 0) + 1
     this.seqs.set(msgId, next)

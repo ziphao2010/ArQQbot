@@ -1,5 +1,5 @@
 import type {} from 'cordis'
-import type { CompanionConfig, QQMessage, QQSendInput, QQSendResult, QQStats } from './types'
+import type { QQMessage, QQSendInput, QQSendResult, QQStats } from './types'
 import type {
   QQBlacklistEntry,
   QQBlacklistUpdate,
@@ -52,10 +52,6 @@ export interface QQService {
     reply(source: QQMessage, content: QQMessageContent): Promise<QQSendResult>
     sendStream(input: QQStreamInput): Promise<QQStreamHandle>
     recall(scene: 'c2c' | 'group', targetId: string, messageId: string): Promise<void>
-    /** 主动消息（不消耗被动回复配额） */
-    sendActive(openid: string, text: string): Promise<QQSendResult>
-    /** 该条用户消息（msgId）剩余的可回复条数 */
-    passiveQuotaLeft(msgId: string): number
   }
   media: {
     upload(input: QQMediaUploadInput): Promise<QQUploadedMedia>
@@ -156,32 +152,5 @@ declare module 'cordis' {
   interface Context {
     qq: QQService
     storage: StorageServiceContract
-    companion: CompanionContextService
-  }
-}
-
-/** 运行时挂载的 AI 聊天服务对插件暴露的稳定接口 */
-export interface CompanionContextService {
-  config: CompanionConfig
-  applyConfig(config: CompanionConfig): void
-  chat(openid: string, text: string): Promise<void>
-  sendActive(openid: string, text: string): Promise<void>
-  memory: {
-    read(openid: string): Promise<string>
-    append(openid: string, entry: string): Promise<void>
-    clear(openid: string): Promise<void>
-  }
-  hooks: {
-    on(
-      name: 'beforeReply' | 'afterReply' | 'onBubble',
-      fn: (payload: { openid: string; text?: string }) => void | string | Promise<void | string>
-    ): () => void
-  }
-  stats(): {
-    messagesHandled: number
-    bubblesSent: number
-    activeSent: number
-    llmErrors: number
-    lastError?: string
   }
 }
