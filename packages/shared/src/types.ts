@@ -51,6 +51,8 @@ export interface InstanceSummary {
   updatedAt: string
   state: InstanceRuntimeState
   requiresRestart: boolean
+  /** 返回给控制台的配置，apiKey 已掩码 */
+  companion?: CompanionRecord
 }
 
 export type JsonSchemaType = 'string' | 'number' | 'boolean' | 'object' | 'array'
@@ -127,6 +129,7 @@ export interface UpdateInstanceInput {
   appSecret?: string
   env?: InstanceEnv
   intents?: QQIntentName[]
+  companion?: Partial<CompanionConfig>
 }
 
 export interface InstanceStatus {
@@ -183,6 +186,7 @@ export type WorkerRequest =
   | { type: 'start'; requestId: string; config: WorkerStartConfig }
   | { type: 'stop'; requestId: string }
   | { type: 'applyPluginConfig'; requestId: string; pluginId: string; config: Record<string, unknown> }
+  | { type: 'applyCompanionConfig'; requestId: string; config: CompanionConfig }
   | { type: 'setPluginEnabled'; requestId: string; pluginId: string; enabled: boolean }
   | { type: 'getStatus'; requestId: string }
   | { type: 'getCapabilities'; requestId: string }

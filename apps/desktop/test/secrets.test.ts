@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { JsonSchema } from '@arqqbot/shared'
+import { DEFAULT_COMPANION } from '@arqqbot/shared'
 import {
+  COMPANION_SECRET_SCHEMA,
   SECRET_MASK,
   createSecretCodec,
   decryptSecrets,
@@ -42,6 +44,20 @@ describe('secrets', () => {
     expect(
       mergeSecretInput(schema, { apiKey: SECRET_MASK, model: 'gpt-4o' }, { apiKey: 'sk-test', model: 'gpt' })
     ).toEqual({ apiKey: 'sk-test', model: 'gpt-4o' })
+  })
+
+  it('companion 的 apiKey 加密后可解密且掩码为 ******', () => {
+    const config = { ...DEFAULT_COMPANION, apiKey: 'sk-123' }
+    const encrypted = encryptSecrets(COMPANION_SECRET_SCHEMA, config, codec) as {
+      apiKey: { $secret: string }
+    }
+    expect(encrypted.apiKey).toEqual({ $secret: expect.any(String) })
+    expect((maskSecrets(COMPANION_SECRET_SCHEMA, encrypted) as { apiKey: string }).apiKey).toBe(
+      SECRET_MASK
+    )
+    expect(
+      (decryptSecrets(COMPANION_SECRET_SCHEMA, encrypted, codec) as { apiKey: string }).apiKey
+    ).toBe('sk-123')
   })
 
   it('日志数据中的敏感字段被脱敏', () => {

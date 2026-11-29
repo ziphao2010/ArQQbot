@@ -96,6 +96,21 @@ async function main(): Promise<void> {
       return
     }
 
+    if (request.type === 'applyCompanionConfig') {
+      const companion = runtime.companion
+      if (!companion) {
+        respond(request.requestId, new Error('companion 未启用：请启用后重启实例'))
+        return
+      }
+      try {
+        companion.applyConfig(request.config)
+        respond(request.requestId)
+      } catch (error) {
+        respond(request.requestId, error)
+      }
+      return
+    }
+
     if (request.type === 'applyPluginConfig') {
       runtime.host
         .applyConfig(request.pluginId, request.config)

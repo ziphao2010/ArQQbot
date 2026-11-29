@@ -221,6 +221,9 @@ importers:
       '@arqqbot/adapter-qq':
         specifier: workspace:*
         version: link:../adapter-qq
+      '@arqqbot/companion':
+        specifier: workspace:*
+        version: link:../companion
       '@arqqbot/shared':
         specifier: workspace:*
         version: link:../shared

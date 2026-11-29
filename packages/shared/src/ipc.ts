@@ -38,12 +38,30 @@ export const createInstanceSchema = z.object({
   intents: z.array(intentSchema).optional()
 })
 
+export const companionConfigSchema = z.object({
+  enabled: z.boolean().optional(),
+  baseUrl: z.string().trim().min(1).optional(),
+  apiKey: z.string().optional(),
+  model: z.string().trim().min(1).optional(),
+  personaName: z.string().trim().min(1).max(32).optional(),
+  systemPrompt: z.string().optional(),
+  replyDelayMs: z.number().int().min(0).max(10_000).optional(),
+  maxBubbles: z.number().int().min(1).max(8).optional(),
+  sportEnabled: z.boolean().optional(),
+  sportIntervalMin: z.number().int().min(1).max(60).optional(),
+  activeDailyLimit: z.number().int().min(0).max(20).optional(),
+  activeMonthlyLimit: z.number().int().min(0).max(100).optional(),
+  historyLimit: z.number().int().min(4).max(200).optional(),
+  visionEnabled: z.boolean().optional()
+})
+
 export const updateInstanceSchema = z.object({
   name: z.string().trim().min(1).max(64).optional(),
   appId: z.string().trim().min(1).optional(),
   appSecret: z.string().min(1).optional(),
   env: z.enum(['sandbox', 'production']).optional(),
-  intents: z.array(intentSchema).optional()
+  intents: z.array(intentSchema).optional(),
+  companion: companionConfigSchema.optional()
 })
 
 export const qqUpdateIntentsSchema = z.object({

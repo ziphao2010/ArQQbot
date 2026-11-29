@@ -1,6 +1,8 @@
 import { appendFile, mkdir } from 'node:fs/promises'
 import path from 'node:path'
 import type {
+  CompanionConfig,
+  CompanionRecord,
   CreateInstanceInput,
   InstanceRecord,
   InstanceRuntimeState,
@@ -15,10 +17,12 @@ import type {
   QQIntentName,
   UpdateInstanceInput
 } from '@arqqbot/shared'
+import { DEFAULT_COMPANION } from '@arqqbot/shared'
 import { scanPluginCatalog } from '@arqqbot/shared/node'
 import { validatePluginConfig } from '@arqqbot/shared'
 import { InstanceStore } from './instance-store'
 import {
+  COMPANION_SECRET_SCHEMA,
   decryptSecrets,
   encryptSecrets,
   mergeSecretInput,
@@ -65,7 +69,7 @@ export class InstanceManager {
   }
 
   private summary(record: InstanceRecord): InstanceSummary {
-    return {
+    const summary: InstanceSummary = {
       id: record.id,
       name: record.name,
       appId: record.appId,
@@ -76,6 +80,45 @@ export class InstanceManager {
       state: this.stateOf(record.id),
       requiresRestart: this.requiresRestart.has(record.id)
     }
+    if (record.companion) {
+      summary.companion = maskSecrets(
+        COMPANION_SECRET_SCHEMA,
+        { ...record.companion }
+      ) as unknown as CompanionRecord
+    }
+    return summary
+  }
+
+  /** 将持久化态（apiKey 可能是密文）还原为运行态配置 */
+  private decryptCompanion(record: InstanceRecord['companion']): CompanionConfig {
+    const stored = record ?? { ...DEFAULT_COMPANION }
+    return decryptSecrets(
+      COMPANION_SECRET_SCHEMA,
+      stored as unknown as Record<string, unknown>,
+      this.options.secretCodec
+    ) as unknown as CompanionConfig
+  }
+
+  /** 合并局部更新：UI 提交 '******' 或省略 apiKey 时保留原密钥 */
+  private mergeCompanion(
+    existing: InstanceRecord['companion'],
+    incoming: Partial<CompanionConfig>
+  ): CompanionConfig {
+    const current = this.decryptCompanion(existing)
+    const merged = mergeSecretInput(
+      COMPANION_SECRET_SCHEMA,
+      { ...current, ...incoming } as unknown as Record<string, unknown>,
+      current as unknown as Record<string, unknown>
+    )
+    return merged as unknown as CompanionConfig
+  }
+
+  private encryptCompanion(config: CompanionConfig): CompanionRecord {
+    return encryptSecrets(
+      COMPANION_SECRET_SCHEMA,
+      { ...config },
+      this.options.secretCodec
+    ) as unknown as CompanionRecord
   }
 
   async list(): Promise<InstanceSummary[]> {
@@ -97,13 +140,18 @@ export class InstanceManager {
 
   async update(id: string, input: UpdateInstanceInput): Promise<InstanceSummary> {
     const patch: Partial<
-      Pick<InstanceRecord, 'name' | 'appId' | 'secretRef' | 'env' | 'intents'>
+      Pick<InstanceRecord, 'name' | 'appId' | 'secretRef' | 'env' | 'intents' | 'companion'>
     > = {}
     if (input.name !== undefined) patch.name = input.name
     if (input.appId !== undefined) patch.appId = input.appId
     if (input.env !== undefined) patch.env = input.env
     if (input.intents !== undefined) patch.intents = input.intents
     if (input.appSecret !== undefined) patch.secretRef = this.options.secretCodec.encrypt(input.appSecret)
+    if (input.companion !== undefined) {
+      const current = await this.store.get(id)
+      if (!current) throw new Error(`实例不存在：${id}`)
+      patch.companion = this.encryptCompanion(this.mergeCompanion(current.companion, input.companion))
+    }
 
     const record = await this.store.update(id, patch)
     if (
@@ -115,6 +163,19 @@ export class InstanceManager {
       this.requiresRestart.add(id)
     }
     return this.summary(record)
+  }
+
+  /** 保存 companion 配置并热更新到运行中的 Worker（无需重启） */
+  async updateCompanion(id: string, input: Partial<CompanionConfig>): Promise<InstanceSummary> {
+    const record = await this.store.get(id)
+    if (!record) throw new Error(`实例不存在：${id}`)
+    const merged = this.mergeCompanion(record.companion, input)
+    const updated = await this.store.update(id, { companion: this.encryptCompanion(merged) })
+    const supervisor = this.supervisors.get(id)
+    if (supervisor) {
+      await supervisor.applyCompanionConfig(merged)
+    }
+    return this.summary(updated)
   }
 
   async remove(id: string): Promise<void> {
@@ -161,6 +222,7 @@ export class InstanceManager {
       onExit: (code, expected) => this.handleExit(id, code, expected)
     })
     this.supervisors.set(id, supervisor)
+    const companion = record.companion?.enabled ? this.decryptCompanion(record.companion) : undefined
 
     try {
       await supervisor.start({
@@ -171,7 +233,8 @@ export class InstanceManager {
         intents: record.intents,
         dataDir: path.join(this.options.rootDir, 'instances', id, 'data'),
         catalog,
-        plugins
+        plugins,
+        ...(companion ? { companion } : {})
       })
       this.states.set(id, 'running')
       this.requiresRestart.delete(id)

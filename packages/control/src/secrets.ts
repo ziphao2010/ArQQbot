@@ -13,6 +13,14 @@ export interface SafeStorageLike {
 
 export const SECRET_MASK = '******'
 
+/** companion 配置中需要加密的字段（与 JsonSchema 遍历器兼容的最小结构） */
+export const COMPANION_SECRET_SCHEMA = {
+  type: 'object',
+  properties: {
+    apiKey: { type: 'string', secret: true }
+  }
+} as const
+
 interface SecretBox {
   $secret: string
 }

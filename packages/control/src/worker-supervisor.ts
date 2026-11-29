@@ -1,4 +1,5 @@
 import type {
+  CompanionConfig,
   InstanceStatus,
   LogEntry,
   PluginRuntimeState,
@@ -100,6 +101,14 @@ export class WorkerSupervisor {
       requestId: this.nextId(),
       pluginId,
       enabled
+    })
+  }
+
+  async applyCompanionConfig(config: CompanionConfig): Promise<void> {
+    await this.request({
+      type: 'applyCompanionConfig',
+      requestId: this.nextId(),
+      config
     })
   }
 
