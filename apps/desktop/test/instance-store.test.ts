@@ -58,6 +58,48 @@ describe('InstanceStore', () => {
     expect((await store.get(created.id))?.intents).toEqual(['public_messages'])
   })
 
+  it('get 为缺失 companion 的旧记录补 DEFAULT_COMPANION', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'arqqbot-companion-'))
+    const store = new InstanceStore(root)
+    await store.init()
+    const created = await store.create({
+      name: 'A',
+      appId: '1',
+      secretRef: 's',
+      env: 'sandbox',
+      intents: ['public_messages']
+    })
+
+    expect(created.companion).toBeDefined()
+    expect(created.companion?.model).toBe('deepseek-chat')
+
+    const file = path.join(root, 'instances', created.id, 'instance.json')
+    const legacy = JSON.parse(await readFile(file, 'utf8')) as Record<string, unknown>
+    delete legacy.companion
+    await writeFile(file, JSON.stringify(legacy), 'utf8')
+
+    expect((await store.get(created.id))?.companion?.model).toBe('deepseek-chat')
+  })
+
+  it('update 可写入 companion', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'arqqbot-companion-update-'))
+    const store = new InstanceStore(root)
+    await store.init()
+    const created = await store.create({
+      name: 'A',
+      appId: '1',
+      secretRef: 's',
+      env: 'sandbox',
+      intents: ['public_messages']
+    })
+
+    const updated = await store.update(created.id, {
+      companion: { ...created.companion!, model: 'deepseek-reasoner' }
+    })
+    expect(updated.companion?.model).toBe('deepseek-reasoner')
+    expect((await store.get(created.id))?.companion?.model).toBe('deepseek-reasoner')
+  })
+
   it('损坏的 instance.json 会备份为 .bak 并返回 undefined', async () => {
     const root = await mkdtemp(path.join(tmpdir(), 'arqqbot-corrupt-'))
     const store = new InstanceStore(root)

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import type { InstanceEnv, InstanceRecord, PluginRecord, QQIntentName } from '@arqqbot/shared'
-import { QQ_DEFAULT_INTENTS } from '@arqqbot/shared'
+import { DEFAULT_COMPANION, QQ_DEFAULT_INTENTS } from '@arqqbot/shared'
 
 interface IndexFile {
   instances: string[]
@@ -76,6 +76,9 @@ export class InstanceStore {
       if (!Array.isArray(record.intents) || record.intents.length === 0) {
         record.intents = [...QQ_DEFAULT_INTENTS]
       }
+      if (!record.companion) {
+        record.companion = { ...DEFAULT_COMPANION }
+      }
       return record
     } catch {
       await rename(file, `${file}.bak`).catch(() => undefined)
@@ -98,6 +101,7 @@ export class InstanceStore {
       secretRef: input.secretRef,
       env: input.env,
       intents: input.intents?.length ? [...input.intents] : [...QQ_DEFAULT_INTENTS],
+      companion: { ...DEFAULT_COMPANION },
       createdAt: now,
       updatedAt: now
     }
@@ -111,7 +115,7 @@ export class InstanceStore {
 
   async update(
     id: string,
-    patch: Partial<Pick<InstanceRecord, 'name' | 'appId' | 'secretRef' | 'env' | 'intents'>>
+    patch: Partial<Pick<InstanceRecord, 'name' | 'appId' | 'secretRef' | 'env' | 'intents' | 'companion'>>
   ): Promise<InstanceRecord> {
     const record = await this.get(id)
     if (!record) throw new Error(`实例不存在：${id}`)
