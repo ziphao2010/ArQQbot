@@ -38,6 +38,7 @@ export interface InstanceRecord {
   intents: QQIntentName[]
   createdAt: string
   updatedAt: string
+  companion?: CompanionRecord
 }
 
 export interface InstanceSummary {
@@ -175,6 +176,7 @@ export interface WorkerStartConfig {
   dataDir: string
   catalog: PluginCatalogItem[]
   plugins: PluginRecord[]
+  companion?: CompanionConfig
 }
 
 export type WorkerRequest =
@@ -223,4 +225,44 @@ export interface QQStats {
   connected: boolean
   received: number
   sent: number
+}
+
+/** 实例级 AI 聊天核心配置（运行态：apiKey 为明文） */
+export interface CompanionConfig {
+  enabled: boolean
+  baseUrl: string
+  apiKey: string
+  model: string
+  personaName: string
+  systemPrompt: string
+  replyDelayMs: number
+  maxBubbles: number
+  sportEnabled: boolean
+  sportIntervalMin: number
+  activeDailyLimit: number
+  activeMonthlyLimit: number
+  historyLimit: number
+  visionEnabled: boolean
+}
+
+/** 持久化态：apiKey 可能是 secrets codec 的密文对象 */
+export interface CompanionRecord extends Omit<CompanionConfig, 'apiKey'> {
+  apiKey: string | { $secret: string }
+}
+
+export const DEFAULT_COMPANION: CompanionConfig = {
+  enabled: true,
+  baseUrl: 'https://api.deepseek.com/v1',
+  apiKey: '',
+  model: 'deepseek-chat',
+  personaName: '大肥鱼',
+  systemPrompt: '', // 真实默认值由 @arqqbot/companion 的 DEFAULT_SYSTEM_PROMPT 在启动时补全
+  replyDelayMs: 1000,
+  maxBubbles: 4,
+  sportEnabled: true,
+  sportIntervalMin: 5,
+  activeDailyLimit: 1,
+  activeMonthlyLimit: 4,
+  historyLimit: 40,
+  visionEnabled: false
 }
