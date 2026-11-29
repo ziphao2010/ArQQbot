@@ -130,6 +130,28 @@ export class QQMessageModule {
     return this.send({ target, content, replyTo: source.id })
   }
 
+  /** 主动消息：不带 msg_id，不消耗被动回复配额 */
+  async sendActive(openid: string, text: string): Promise<QQSendResult> {
+    this.capabilities?.assert('message.send')
+    const endpoint = findEndpoint('c2c.message.send')
+    const body: Record<string, unknown> = {
+      content: text,
+      msg_type: 0
+    }
+
+    const result = await this.http.request<{ id?: unknown }>(endpoint, {
+      pathParams: { user_openid: openid },
+      body
+    })
+
+    return typeof result?.id === 'string' ? { messageId: result.id } : {}
+  }
+
+  /** 该条用户消息剩余可回复条数（单聊场景） */
+  passiveQuotaLeft(msgId: string): number {
+    return this.quota.remaining('c2c', msgId)
+  }
+
   async recall(scene: 'c2c' | 'group', targetId: string, messageId: string): Promise<void> {
     this.capabilities?.assert('message.recall')
     const endpoint = findEndpoint(

@@ -162,3 +162,46 @@ describe('QQMessageModule', () => {
     ).rejects.toMatchObject({ code: 'CAPABILITY_UNAVAILABLE' })
   })
 })
+
+describe('QQMessageModule.sendActive', () => {
+  it('不带 msg_id 调用 c2c 发送端点', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse({ id: 'active-1' }))
+    const messages = makeModule(fetchImpl)
+
+    const result = await messages.sendActive('openid-1', '早')
+
+    expect(result.messageId).toBe('active-1')
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(
+      'https://api.test/v2/users/openid-1/messages'
+    )
+    const body = JSON.parse(String((fetchImpl.mock.calls[0]?.[1] as RequestInit).body))
+    expect(body).toMatchObject({ content: '早', msg_type: 0 })
+    expect(body.msg_id).toBeUndefined()
+    expect(body.event_id).toBeUndefined()
+  })
+
+  it('不消耗被动回复配额', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse({ id: 'active-2' }))
+    const messages = makeModule(fetchImpl)
+
+    await messages.sendActive('openid-1', '在吗')
+    expect(messages.passiveQuotaLeft('msg-1')).toBe(4)
+  })
+})
+
+describe('QQMessageModule.passiveQuotaLeft', () => {
+  it('未回复时为上限，被动回复后递减', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse({ id: 'reply-1' }))
+    const messages = makeModule(fetchImpl)
+
+    expect(messages.passiveQuotaLeft('msg-1')).toBe(4)
+
+    await messages.send({
+      target: { scene: 'c2c', userId: 'user-1' },
+      content: { type: 'text', text: '你好' },
+      replyTo: 'msg-1'
+    })
+
+    expect(messages.passiveQuotaLeft('msg-1')).toBe(3)
+  })
+})
