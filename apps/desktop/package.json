@@ -39,7 +39,7 @@
     "electron": "latest",
     "electron-builder": "^26.0.12",
     "electron-vite": "^4.0.0",
-    "jsdom": "^26.1.0",
+    "jsdom": "^31.0.1",
     "tailwindcss": "^4.3.5",
     "typescript": "^5.9.2",
     "vite": "^7.3.7",
