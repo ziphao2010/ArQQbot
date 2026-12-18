@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@arqqbot/shared": "workspace:*",
-    "cordis": "4.0.0-rc.12",
+    "cordis": "4.0.0-rc.14",
     "ws": "^8.23.0"
   },
   "devDependencies": {

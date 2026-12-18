@@ -12,7 +12,7 @@
   "dependencies": {
     "@arqqbot/adapter-qq": "workspace:*",
     "@arqqbot/shared": "workspace:*",
-    "cordis": "4.0.0-rc.12"
+    "cordis": "4.0.0-rc.14"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
